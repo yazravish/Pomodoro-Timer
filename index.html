@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Aesthetic Pomodoro</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=DM+Serif+Display&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #1f2235, #2f3154);
+    }
+
+    /* Dropdown container */
+    .selector {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      gap: 12px;
+      z-index: 5;
+    }
+
+    select {
+      padding: 10px 16px;
+      border-radius: 30px;
+      border: none;
+      font-size: 14px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+      background: rgba(255,255,255,0.1);
+      color: #cfd3ff;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+      outline: none;
+      box-shadow: 0 5px 15px rgba(108,112,255,0.2);
+      appearance: none; /* Remove default arrow */
+      position: relative;
+    }
+
+    /* Dropdown hover/active effect */
+    select:hover {
+      background: rgba(108,112,255,0.35);
+      color: white;
+      box-shadow: 0 8px 25px rgba(108,112,255,0.5);
+      transform: translateY(-2px);
+    }
+
+    /* Custom arrow using pseudo-element */
+    select::after {
+      content: '▼';
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      font-size: 12px;
+      color: #cfd3ff;
+    }
+
+    select option {
+      background: #2f3154;
+      color: #fff;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 500;
+      padding: 8px 12px;
+      transition: all 0.2s ease;
+    }
+
+    select option:hover {
+      background: rgba(108,112,255,0.35);
+      color: #fff;
+    }
+
+    /* Stars */
+    .star {
+      position: fixed;
+      top: -80px;
+      font-size: 72px;
+      z-index: 2;
+      filter: blur(1.2px);
+      animation: fall 3.4s cubic-bezier(.25,.6,.35,1) forwards;
+      pointer-events: none;
+    }
+
+    .yellow {
+      color: #fff2c6;
+      text-shadow: 0 0 25px rgba(255,242,198,0.8), 0 0 45px rgba(255,242,198,0.6);
+    }
+
+    .blue {
+      color: #dbeaff;
+      text-shadow: 0 0 25px rgba(219,234,255,0.8), 0 0 45px rgba(219,234,255,0.6);
+    }
+
+    @keyframes fall {
+      0% { transform: translate(0, 0) rotate(0deg); opacity: 0.9; }
+      70% { transform: translate(var(--drift), calc(100vh - 130px)) rotate(var(--spin)); opacity: 1; }
+      100% { transform: translate(var(--drift), calc(100vh - 95px)) rotate(var(--spin)); }
+    }
+
+    /* Card */
+    .card {
+      background: rgba(255,255,255,0.94);
+      padding: 50px 65px;
+      border-radius: 26px;
+      text-align: center;
+      box-shadow: 0 30px 70px rgba(0,0,0,0.4);
+      z-index: 3;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #2f2f44;
+    }
+
+    #mode {
+      color: #6b6f99;
+      margin-bottom: 18px;
+    }
+
+    #time {
+      font-family: 'DM Serif Display', serif;
+      font-size: 74px;
+      letter-spacing: 3px;
+      margin-bottom: 34px;
+      color: #2b2b2b;
+    }
+
+    button {
+      padding: 16px 42px;
+      border: none;
+      border-radius: 999px;
+      font-size: 17px;
+      cursor: pointer;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+      background: linear-gradient(135deg, #7f8cff, #9aa6ff);
+      color: white;
+      box-shadow: 0 12px 30px rgba(120,130,255,0.45);
+      transition: all 0.3s ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dropdown selectors -->
+  <div class="selector">
+    <select id="focusSelect" onchange="updateFocusTime()">
+      <option value="25">Focus Minutes: 25</option>
+      <option value="45">Focus Minutes: 45</option>
+      <option value="50" selected>Focus Minutes: 50</option>
+    </select>
+
+    <select id="breakSelect" onchange="updateBreakTime()">
+      <option value="5">Break Minutes: 5</option>
+      <option value="10" selected>Break Minutes: 10</option>
+      <option value="15">Break Minutes: 15</option>
+    </select>
+  </div>
+
+  <!-- Card -->
+  <div class="card">
+    <h1>Pomodoro Focus</h1>
+    <div id="mode">Ready to focus ✨</div>
+    <div id="time">50:00</div>
+    <button onclick="toggleFocus()" id="focusBtn">Start Focus</button>
+  </div>
+
+  <script>
+    let studyTime = 50 * 60;
+    let breakTime = 10 * 60;
+    let time = studyTime;
+    let interval = null;
+
+    const timeEl = document.getElementById("time");
+    const modeEl = document.getElementById("mode");
+    const btn = document.getElementById("focusBtn");
+    const focusSelect = document.getElementById("focusSelect");
+    const breakSelect = document.getElementById("breakSelect");
+
+    function updateDisplay() {
+      let m = Math.floor(time / 60);
+      let s = time % 60;
+      timeEl.innerText =
+        `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+    }
+
+    function dropStar(type) {
+      const star = document.createElement("div");
+      star.className = `star ${type}`;
+      star.innerText = "★";
+
+      const randomX = Math.random() * (window.innerWidth - 100);
+      const drift = (Math.random() * 120 - 60) + "px";
+      const spin = (Math.random() * 40 - 20) + "deg";
+
+      star.style.left = randomX + "px";
+      star.style.setProperty("--drift", drift);
+      star.style.setProperty("--spin", spin);
+
+      document.body.appendChild(star);
+    }
+
+    function toggleFocus() {
+      if (!interval) {
+        btn.innerText = "Stop Focus";
+        modeEl.innerText = "Focus Time 📚";
+
+        interval = setInterval(() => {
+          if (time <= 0) {
+            dropStar("yellow");
+            clearInterval(interval);
+            interval = null;
+            time = studyTime;
+            btn.innerText = "Start Focus";
+            modeEl.innerText = "Ready to focus ✨";
+          } else {
+            time--;
+          }
+          updateDisplay();
+        }, 1000);
+
+      } else {
+        clearInterval(interval);
+        interval = null;
+        dropStar("blue");
+        time = studyTime;
+        btn.innerText = "Start Focus";
+        modeEl.innerText = "Ready to focus ✨";
+        updateDisplay();
+      }
+    }
+
+    function updateFocusTime() {
+      studyTime = parseInt(focusSelect.value) * 60;
+      time = studyTime;
+      clearInterval(interval);
+      interval = null;
+      btn.innerText = "Start Focus";
+      modeEl.innerText = "Ready to focus ✨";
+      updateDisplay();
+    }
+
+    function updateBreakTime() {
+      breakTime = parseInt(breakSelect.value) * 60;
+      clearInterval(interval);
+      interval = null;
+      btn.innerText = "Start Focus";
+      modeEl.innerText = "Ready to focus ✨";
+      updateDisplay();
+    }
+
+    updateDisplay();
+  </script>
+
+</body>
+</html>
+
+
+
